@@ -18,6 +18,7 @@ import streamlit as st
 
 import banco
 import email_envio
+import drive_docs
 import marca
 import portal_dados as pdados
 
@@ -231,6 +232,10 @@ def area_cliente() -> None:
     st.markdown(f"### {cliente}")
 
     projetos = pdados.projetos_do_cliente(cliente)
+    try:
+        drive_docs.sincronizar_cliente(cliente)   # traz arquivos novos da pasta do Drive
+    except Exception:  # noqa: BLE001
+        pass
     docs = pdados.documentos_do_cliente(cliente)
     andamento = projetos[projetos["etapa"] != "Concluído"]
     com_validade = projetos[projetos["validade_ate"].fillna("") != ""]
@@ -284,13 +289,14 @@ def aba_documentos(docs: pd.DataFrame, cliente: str) -> None:
     filtro = st.radio("Tipo", tipos, horizontal=True, label_visibility="collapsed")
     if filtro != "Todos":
         docs = docs[docs["tipo"] == filtro]
-    for proj, grupo in docs.groupby("projeto", sort=False):
-        st.markdown(f"**{(proj or '').strip() or grupo['tipo_servico'].iloc[0]}**")
+    for proj, grupo in docs.groupby("projeto", sort=False, dropna=False):
+        titulo = proj.strip() if isinstance(proj, str) else ""
+        st.markdown(f"**{titulo or grupo['tipo_servico'].iloc[0] or 'Documentos'}**")
         for d in grupo.itertuples():
             c1, c2 = st.columns([4, 1])
             c1.markdown(f"📄 {d.nome}  \n<small>{d.tipo or 'Documento'} · {br(d.enviado_em)} · "
                         f"{tamanho(d.tamanho)}</small>", unsafe_allow_html=True)
-            c2.download_button("Baixar", data=lambda i=int(d.id): pdados.arquivo_do_documento(i, cliente),
+            c2.download_button("Baixar", data=lambda i=d.id, o=d.origem: pdados.baixar_documento(i, o, cliente),
                                file_name=d.arquivo_nome or f"{d.nome}.pdf", mime=d.mime or "application/pdf",
                                key=f"pc_doc_{d.id}", width="stretch")
         st.divider()

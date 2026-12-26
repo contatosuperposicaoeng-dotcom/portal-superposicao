@@ -134,7 +134,7 @@ def _rodar(raw, sql, params=None) -> _Resultado:
     chave = (norm, _chave_params(params))
 
     # Tabelas compartilhadas com o Portal do Cliente (outro app) e arquivos grandes: sempre direto no banco
-    sem_memoria = any(t in sqlu for t in ("DOCUMENTOS", "PORTAL_", "PROJETO_PORTAL", "SOLICITACOES"))
+    sem_memoria = any(t in sqlu for t in ("DOCUMENTOS", "PORTAL_", "PROJETO_PORTAL", "SOLICITACOES", "DRIVE_"))
 
     if sqlu.startswith(("SELECT", "WITH")) and sem_memoria:
         cur = raw.execute(*args)

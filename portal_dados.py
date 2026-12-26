@@ -185,8 +185,14 @@ def projetos_do_cliente(cliente: str) -> pd.DataFrame:
         ORDER BY p.data_inicio DESC, p.id DESC""", (cliente,))
 
 
+GRUPO_DRIVE = {"Laudo": "Laudos", "ART": "ARTs", "Projeto": "Projetos", "Relatório": "Relatórios",
+               "Fotos": "Fotos", "Certificado": "Certificados"}
+
+
 def documentos_do_cliente(cliente: str) -> pd.DataFrame:
-    return ler("""
+    """Documentos enviados pelo sistema + arquivos da pasta PORTAL DO CLIENTE no Google Drive.
+    Coluna `origem`: 'sistema' (id numérico) ou 'drive' (id do Drive)."""
+    docs = ler("""
         SELECT d.id, d.projeto_id, d.nome, d.tipo, d.arquivo_nome, d.mime, d.tamanho, d.enviado_em,
                p.descricao AS projeto, p.tipo_servico
         FROM documentos d JOIN projetos p ON p.id = d.projeto_id
@@ -194,6 +200,30 @@ def documentos_do_cliente(cliente: str) -> pd.DataFrame:
         WHERE p.cliente = ? AND d.visivel = 1 AND COALESCE(pp.visivel, 1) = 1
               AND p.status NOT IN ('Cancelado', 'Orçamento')
         ORDER BY d.enviado_em DESC, d.id DESC""", (cliente,))
+    docs["id"] = docs["id"].astype(str)
+    docs["origem"] = "sistema"
+    try:
+        import drive_docs
+        drv = drive_docs.arquivos(cliente, so_visiveis=True)
+    except Exception:  # noqa: BLE001 — Drive fora do ar não pode derrubar o portal
+        drv = pd.DataFrame()
+    if not drv.empty:
+        drv = pd.DataFrame({
+            "id": drv["drive_id"], "projeto_id": None, "nome": drv["nome"], "tipo": drv["tipo"],
+            "arquivo_nome": drv["arquivo_nome"], "mime": drv["mime"].map(drive_docs.mime_download),
+            "tamanho": drv["tamanho"], "enviado_em": drv["modificado_em"].fillna("").str[:10],
+            "projeto": drv["tipo"].map(lambda t: GRUPO_DRIVE.get(t, "Outros documentos")),
+            "tipo_servico": "", "origem": "drive"})
+        docs = pd.concat([drv, docs], ignore_index=True) if not docs.empty else drv
+    return docs
+
+
+def baixar_documento(doc_id: str, origem: str, cliente: str) -> bytes:
+    """Download para o portal, sempre conferindo se o documento é do cliente logado."""
+    if origem == "drive":
+        import drive_docs
+        return drive_docs.baixar(doc_id, cliente)
+    return arquivo_do_documento(int(doc_id), cliente)
 
 
 def arquivo_do_documento(documento_id: int, cliente: str | None = None) -> bytes:
@@ -279,3 +309,9 @@ def renomear_cliente(antigo: str, novo: str) -> None:
     with banco.conectar() as con:
         con.execute("UPDATE OR IGNORE portal_acessos SET cliente = ? WHERE cliente = ?", (novo, antigo))
         con.execute("UPDATE solicitacoes SET cliente = ? WHERE cliente = ?", (novo, antigo))
+    try:  # pastas do Google Drive ligadas a esse cliente
+        with banco.conectar() as con:
+            con.execute("UPDATE drive_pastas SET cliente = ? WHERE cliente = ?", (novo, antigo))
+            con.execute("UPDATE drive_arquivos SET cliente = ? WHERE cliente = ?", (novo, antigo))
+    except Exception:  # noqa: BLE001 — tabelas ainda não criadas
+        pass
