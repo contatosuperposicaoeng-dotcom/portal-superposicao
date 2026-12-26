@@ -11,12 +11,14 @@ Secrets: TURSO_DATABASE_URL, TURSO_AUTH_TOKEN, PORTAL_SEGREDO, SMTP_USUARIO, SMT
 from __future__ import annotations
 
 from datetime import date
+from html import escape
 
 import pandas as pd
 import streamlit as st
 
 import banco
 import email_envio
+import marca
 import portal_dados as pdados
 
 st.set_page_config(page_title="Portal do Cliente — Superposição Engenharia", page_icon="⚡", layout="wide")
@@ -24,8 +26,12 @@ st.set_page_config(page_title="Portal do Cliente — Superposição Engenharia",
 st.markdown("""
 <style>
   [data-testid="stSidebar"] {display:none;}
-  .sp-topo {display:flex;align-items:center;gap:12px;margin-bottom:4px}
-  .sp-topo h1 {font-size:1.6rem;margin:0}
+  .sp-topo {display:flex;align-items:center;gap:14px;margin:0 0 12px}
+  .sp-topo img {height:44px}
+  .sp-topo h1 {font-size:1.45rem;margin:0;padding:0;color:#14233F}
+  .sp-topo span {font-size:.85rem;color:#4A5468}
+  button[kind^="primary"] {background:#C62A36 !important;border-color:#C62A36 !important;color:#fff !important}
+  button[kind^="primary"]:hover {background:#A8222D !important;border-color:#A8222D !important}
   .sp-chip {display:inline-block;padding:2px 10px;border-radius:999px;font-size:.85rem;font-weight:600}
   .sp-ok {background:#e6f4ea;color:#137333} .sp-alerta {background:#fef7e0;color:#8a5a00}
   .sp-vencido {background:#fce8e6;color:#a50e0e} .sp-neutro {background:#eef1f4;color:#3c4043}
@@ -33,8 +39,10 @@ st.markdown("""
 
 
 def topo(subtitulo: str = "Portal do Cliente") -> None:
-    st.markdown(f'<div class="sp-topo"><h1>⚡ Superposição Engenharia</h1></div>', unsafe_allow_html=True)
-    st.caption(f"{subtitulo} · SPDA · Aterramento · Energia · Laudos técnicos")
+    st.markdown(f'''<div class="sp-topo"><img src="{marca.SIMBOLO_VERMELHO}" alt="">
+      <div><h1>Superposição Engenharia</h1>
+      <span>{subtitulo} · SPDA · Aterramento · Energia · Laudos técnicos</span></div></div>''',
+                unsafe_allow_html=True)
 
 
 def br(data_iso) -> str:
@@ -52,59 +60,146 @@ def tamanho(n) -> str:
 # =============================================================================
 # ENTRADA (e-mail + código)
 # =============================================================================
+ESTILO_ENTRADA = """
+<style>
+  header[data-testid="stHeader"], [data-testid="stToolbar"], [data-testid="stDecoration"] {display:none !important;}
+  [data-testid="stAppViewContainer"] {background:#ffffff;}
+  /* painel azul fixo à esquerda */
+  .sp-painel {position:fixed; top:0; left:0; bottom:0; width:50vw; z-index:0;
+    background:
+      radial-gradient(circle at 18% 22%, rgba(198,42,54,.28), transparent 42%),
+      radial-gradient(circle at 85% 90%, rgba(255,255,255,.07), transparent 40%),
+      linear-gradient(160deg, #1B2E52 0%, #14233F 55%, #0E1A30 100%);
+    color:#fff; display:flex; flex-direction:column; justify-content:center;
+    padding:0 7vw 0 6vw; overflow:hidden;}
+  .sp-painel::after {content:""; position:absolute; top:-10%; right:-9vw; width:18vw; height:120%;
+    background:#ffffff; border-radius:50% 0 0 50% / 50% 0 0 50%;}
+  .sp-painel .sp-raios {position:absolute; inset:0; opacity:.09; pointer-events:none;}
+  .sp-painel .sp-marca {max-width:26rem; text-align:center; margin-bottom:5vh; position:relative;}
+  .sp-painel .sp-logo {width:min(260px, 22vw); display:inline-block;}
+  .sp-painel h2 {font-size:clamp(1.5rem, 2.4vw, 2.3rem); line-height:1.18; font-weight:700;
+    margin:0 0 14px; color:#fff; position:relative; max-width:26rem;}
+  .sp-painel h2 em {font-style:normal; color:#E8616B;}
+  .sp-painel p.sp-sub {font-size:1rem; color:#C9D2E3; margin:0 0 26px; max-width:26rem; position:relative;}
+  .sp-painel ul {list-style:none; padding:0; margin:0; position:relative;}
+  .sp-painel li {display:flex; align-items:center; gap:12px; margin:0 0 12px; font-size:.98rem; color:#E7ECF5;}
+  .sp-painel li i {flex:none; width:34px; height:34px; border-radius:10px; background:rgba(255,255,255,.1);
+    display:flex; align-items:center; justify-content:center; font-style:normal; font-size:1rem;}
+  .sp-painel .sp-rodape {position:absolute; bottom:22px; left:6vw; font-size:.78rem; color:#8E9BB4;}
+  /* formulário à direita */
+  .block-container {padding-top:0 !important;}
+  section.main > div, [data-testid="stMain"] {padding-left:50vw;}
+  [data-testid="stMainBlockContainer"], .block-container {max-width:440px !important; margin:0 auto;}
+  .sp-cabeca {margin-top:16vh; margin-bottom:8px; text-align:center;}
+  .sp-cabeca img {height:58px; margin-bottom:22px;}
+  .sp-cabeca h1 {font-size:2.1rem; font-weight:800; color:#14233F; margin:0; padding:0;}
+  .sp-cabeca h1 a, .sp-cabeca [data-testid="stHeaderActionElements"] {display:none !important;}
+  .sp-cabeca p {color:#4A5468; margin:6px 0 0; font-size:.97rem;}
+  [data-testid="stForm"] {border:none !important; padding:0 !important;}
+  [data-testid="stTextInput"] input {border-radius:10px; padding:12px 14px; font-size:1rem;}
+  [data-testid="stFormSubmitButton"] button, .stButton button {border-radius:10px; padding:10px 0; font-weight:700;}
+  [data-testid="stFormSubmitButton"] button[kind^="primary"] {
+    background:linear-gradient(90deg, #C62A36, #E8616B) !important; border:none !important;
+    box-shadow:0 8px 18px rgba(198,42,54,.25);}
+  .sp-ajuda {color:#4A5468; font-size:.86rem; margin-top:18px; line-height:1.5; text-align:center;}
+  .sp-ajuda b {color:#14233F;}
+  /* celular: painel vira faixa no topo */
+  @media (max-width: 900px) {
+    .sp-painel {position:relative; width:auto; padding:34px 24px 40px; margin:-1rem -1rem 0;}
+    .sp-painel::after, .sp-painel ul, .sp-painel .sp-rodape {display:none;}
+    .sp-painel .sp-logo {width:150px;} .sp-painel .sp-marca {margin-bottom:18px;}
+    section.main > div, [data-testid="stMain"] {padding-left:0;}
+    .sp-cabeca {margin-top:28px;} .sp-cabeca img {display:none;}
+  }
+</style>
+"""
+
+RAIOS_SVG = """<svg class="sp-raios" viewBox="0 0 600 800" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+<g fill="none" stroke="#fff" stroke-width="2">
+<path d="M80 0 L130 180 L95 190 L160 400 L120 410 L190 640"/>
+<path d="M420 40 L380 230 L415 238 L350 470 L390 480 L330 800"/>
+<path d="M0 520 C150 470 260 560 600 500"/><path d="M0 600 C180 560 300 640 600 590"/>
+<path d="M0 680 C200 650 320 720 600 680"/></g></svg>"""
+
+
+def painel_marca() -> None:
+    st.markdown(f"""{ESTILO_ENTRADA}
+<div class="sp-painel">{RAIOS_SVG}
+  <div class="sp-marca"><img class="sp-logo" src="{marca.LOGO_BRANCO}" alt="Superposição Engenharia"></div>
+  <h2>Seus laudos, documentos e prazos <em>em um só lugar.</em></h2>
+  <p class="sp-sub">Portal do Cliente da Superposição Engenharia: acompanhe os serviços de SPDA,
+  aterramento e energia da sua empresa.</p>
+  <ul>
+    <li><i>📋</i>Etapa de cada serviço em andamento</li>
+    <li><i>📄</i>Laudos, ARTs e relatórios para baixar</li>
+    <li><i>⏰</i>Aviso de vencimento e renovação dos laudos</li>
+    <li><i>💬</i>Pedidos de orçamento e visitas técnicas</li>
+  </ul>
+  <div class="sp-rodape">NBR 5419 · NBR 5410 · NR-10</div>
+</div>""", unsafe_allow_html=True)
+
+
+def cabeca(titulo: str, texto: str) -> None:
+    st.markdown(f"""<div class="sp-cabeca"><img src="{marca.SIMBOLO_VERMELHO}" alt="">
+<h1>{titulo}</h1><p>{texto}</p></div>""", unsafe_allow_html=True)
+
+
 def tela_entrada() -> None:
-    topo()
+    painel_marca()
     if not email_envio.configurado():
+        cabeca("Entrar", "")
         st.warning("O portal está em configuração. Tente novamente mais tarde.")
         return
     etapa = st.session_state.get("pc_etapa", "email")
-    _, meio, _ = st.columns([1, 2, 1])
-    with meio:
-        st.subheader("Acesse seus serviços")
-        if etapa == "email":
-            with st.form("form_entrada_email"):
-                email = st.text_input("Seu e-mail", placeholder="nome@empresa.com.br")
-                if st.form_submit_button("Receber código de acesso", type="primary", width="stretch"):
-                    email = pdados.normalizar_email(email)
-                    if "@" not in email or "." not in email.split("@")[-1]:
-                        st.error("Digite um e-mail válido.")
-                    else:
-                        codigo = pdados.gerar_codigo(email)
-                        if codigo:
-                            try:
-                                email_envio.enviar_codigo(email, codigo)
-                            except Exception:
-                                st.error("Não conseguimos enviar o e-mail agora. Tente de novo em alguns minutos.")
-                                st.stop()
-                        st.session_state.update(pc_etapa="codigo", pc_email=email)
-                        st.rerun()
-            st.caption("Use o e-mail cadastrado pela Superposição Engenharia. "
-                       "Não tem acesso? Fale com a gente para liberar.")
-        else:
-            email = st.session_state.get("pc_email", "")
-            st.info(f"Se **{email}** estiver cadastrado, enviamos um código de 6 números para ele. "
-                    "Confira também a caixa de spam.")
-            with st.form("form_entrada_codigo"):
-                codigo = st.text_input("Código de acesso", max_chars=6, placeholder="000000")
-                if st.form_submit_button("Entrar", type="primary", width="stretch"):
-                    if pdados.conferir_codigo(email, codigo):
-                        clientes = pdados.clientes_do_email(email)
-                        st.session_state.update(pc_logado=True, pc_clientes=clientes,
-                                                pc_cliente=clientes[0] if clientes else None)
-                        st.rerun()
-                    st.error("Código inválido ou vencido. Confira os números ou peça um novo código.")
-            c1, c2 = st.columns(2)
-            if c1.button("Pedir novo código", width="stretch"):
+    if etapa == "email":
+        cabeca("Entrar", "Acesse os serviços da sua empresa.")
+        with st.form("form_entrada_email", border=False):
+            email = st.text_input("E-mail", placeholder="nome@empresa.com.br", label_visibility="collapsed")
+            enviar = st.form_submit_button("Receber código de acesso", type="primary", width="stretch")
+        if enviar:
+            email = pdados.normalizar_email(email)
+            if "@" not in email or "." not in email.split("@")[-1]:
+                st.error("Digite um e-mail válido.")
+            else:
                 codigo = pdados.gerar_codigo(email)
                 if codigo:
                     try:
                         email_envio.enviar_codigo(email, codigo)
                     except Exception:
-                        pass
-                st.toast("Se o e-mail estiver cadastrado, um novo código foi enviado.")
-            if c2.button("Usar outro e-mail", width="stretch"):
-                st.session_state.update(pc_etapa="email", pc_email="")
+                        st.error("Não conseguimos enviar o e-mail agora. Tente de novo em alguns minutos.")
+                        st.stop()
+                st.session_state.update(pc_etapa="codigo", pc_email=email)
                 st.rerun()
+        st.markdown('<div class="sp-ajuda">Sem senha: enviamos um <b>código de 6 números</b> para o seu e-mail '
+                    'a cada acesso.<br>Ainda não tem acesso? Fale com a Superposição Engenharia para liberar.</div>',
+                    unsafe_allow_html=True)
+    else:
+        email = st.session_state.get("pc_email", "")
+        cabeca("Digite o código", f"Se <b>{escape(email)}</b> estiver cadastrado, enviamos um código de 6 números. "
+                                  "Confira também a caixa de spam.")
+        with st.form("form_entrada_codigo", border=False):
+            codigo = st.text_input("Código de acesso", max_chars=6, placeholder="000000",
+                                   label_visibility="collapsed")
+            entrar = st.form_submit_button("Entrar", type="primary", width="stretch")
+        if entrar:
+            if pdados.conferir_codigo(email, codigo):
+                clientes = pdados.clientes_do_email(email)
+                st.session_state.update(pc_logado=True, pc_clientes=clientes,
+                                        pc_cliente=clientes[0] if clientes else None)
+                st.rerun()
+            st.error("Código inválido ou vencido. Confira os números ou peça um novo código.")
+        c1, c2 = st.columns(2)
+        if c1.button("Pedir novo código", width="stretch"):
+            codigo = pdados.gerar_codigo(email)
+            if codigo:
+                try:
+                    email_envio.enviar_codigo(email, codigo)
+                except Exception:
+                    pass
+            st.toast("Se o e-mail estiver cadastrado, um novo código foi enviado.")
+        if c2.button("Usar outro e-mail", width="stretch"):
+            st.session_state.update(pc_etapa="email", pc_email="")
+            st.rerun()
 
 
 # =============================================================================
