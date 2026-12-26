@@ -71,7 +71,7 @@ ESTILO_ENTRADA = """
       radial-gradient(circle at 85% 90%, rgba(255,255,255,.07), transparent 40%),
       linear-gradient(160deg, #1B2E52 0%, #14233F 55%, #0E1A30 100%);
     color:#fff; display:flex; flex-direction:column; justify-content:center;
-    padding:0 7vw 0 6vw; overflow:hidden;}
+    padding:4vh 7vw 4vh 6vw; overflow:hidden;}
   .sp-painel::after {content:""; position:absolute; top:-10%; right:-9vw; width:18vw; height:120%;
     background:#ffffff; border-radius:50% 0 0 50% / 50% 0 0 50%;}
   .sp-painel .sp-raios {position:absolute; inset:0; opacity:.09; pointer-events:none;}
@@ -85,7 +85,7 @@ ESTILO_ENTRADA = """
   .sp-painel li {display:flex; align-items:center; gap:12px; margin:0 0 12px; font-size:.98rem; color:#E7ECF5;}
   .sp-painel li i {flex:none; width:34px; height:34px; border-radius:10px; background:rgba(255,255,255,.1);
     display:flex; align-items:center; justify-content:center; font-style:normal; font-size:1rem;}
-  .sp-painel .sp-rodape {position:absolute; bottom:22px; left:6vw; font-size:.78rem; color:#8E9BB4;}
+  .sp-painel .sp-rodape {position:relative; margin-top:3vh; font-size:.78rem; color:#8E9BB4;}
   /* formulário à direita */
   .block-container {padding-top:0 !important;}
   section.main > div, [data-testid="stMain"] {padding-left:50vw;}
@@ -103,6 +103,11 @@ ESTILO_ENTRADA = """
     box-shadow:0 8px 18px rgba(198,42,54,.25);}
   .sp-ajuda {color:#4A5468; font-size:.86rem; margin-top:18px; line-height:1.5; text-align:center;}
   .sp-ajuda b {color:#14233F;}
+  @media (max-height: 720px) and (min-width: 901px) {
+    .sp-painel .sp-logo {width:min(190px, 18vw);} .sp-painel .sp-marca {margin-bottom:3vh;}
+    .sp-painel h2 {font-size:clamp(1.3rem, 2vw, 1.8rem);} .sp-painel p.sp-sub {margin-bottom:16px;}
+    .sp-painel li {margin-bottom:8px;} .sp-painel li i {width:30px; height:30px;}
+  }
   /* celular: painel vira faixa no topo */
   @media (max-width: 900px) {
     .sp-painel {position:relative; width:auto; padding:34px 24px 40px; margin:-1rem -1rem 0;}
