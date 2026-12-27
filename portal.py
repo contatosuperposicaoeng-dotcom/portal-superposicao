@@ -291,8 +291,12 @@ def tela_entrada() -> None:
                 st.session_state.update(pc_etapa="codigo", pc_email=email)
                 st.rerun()
         st.markdown('<div class="sp-ajuda">Sem senha: enviamos um <b>código de 6 números</b> para o seu e-mail '
-                    'a cada acesso.<br>Ainda não tem acesso? Fale com a Superposição Engenharia para liberar.</div>',
-                    unsafe_allow_html=True)
+                    'a cada acesso.</div>', unsafe_allow_html=True)
+        if st.button("🙋 Ainda não tenho acesso — pedir", width="stretch", key="pc_ir_pedido"):
+            st.session_state["pc_etapa"] = "pedido"
+            st.rerun()
+    elif etapa == "pedido":
+        tela_pedido_acesso()
     else:
         email = st.session_state.get("pc_email", "")
         cabeca("Digite o código", f"Se <b>{escape(email)}</b> estiver cadastrado, enviamos um código de 6 números. "
@@ -327,6 +331,50 @@ def tela_entrada() -> None:
             st.session_state.update(pc_etapa="email", pc_email="")
             st.rerun()
 
+
+
+def tela_pedido_acesso() -> None:
+    """Formulário "Ainda não tenho acesso": vira um pedido que a Superposição aprova no sistema."""
+    import pedidos_acesso
+    if st.session_state.get("pc_pedido_ok"):
+        cabeca("Pedido enviado", escape(st.session_state["pc_pedido_ok"]))
+        if st.button("Voltar para a entrada", width="stretch", key="pc_ped_voltar_ok"):
+            st.session_state.pop("pc_pedido_ok", None)
+            st.session_state["pc_etapa"] = "email"
+            st.rerun()
+        return
+    cabeca("Pedir acesso", "Preencha os dados abaixo. A Superposição Engenharia confere e libera o seu acesso — "
+                           "você recebe um e-mail quando estiver pronto.")
+    with st.form("form_pedido_acesso", border=False):
+        nome = st.text_input("Seu nome *")
+        email = st.text_input("Seu e-mail *", placeholder="nome@empresa.com.br",
+                              help="É com ele que você vai entrar no portal.")
+        telefone = st.text_input("Telefone / WhatsApp")
+        empresa = st.text_input("Empresa ou condomínio *")
+        c1, c2 = st.columns(2)
+        cnpj_txt = c1.text_input("CNPJ (se souber)", placeholder="00.000.000/0000-00")
+        cargo = c2.selectbox("Você é", pedidos_acesso.CARGOS, index=None, placeholder="Escolha")
+        mensagem = st.text_area("Mensagem (opcional)", height=70,
+                                placeholder="Ex.: sou o novo síndico, assumi em janeiro.")
+        concordo = st.checkbox("Concordo que a Superposição Engenharia use estes dados para analisar o meu pedido "
+                               "e entrar em contato comigo.")
+        enviar = st.form_submit_button("Enviar pedido", type="primary", width="stretch")
+    if enviar:
+        if st.session_state.get("pc_pedidos_feitos", 0) >= 2:
+            st.session_state["pc_pedido_ok"] = "Recebemos o seu pedido. Vamos analisar e responder por e-mail."
+            st.rerun()
+        if not concordo:
+            st.error("Marque a concordância para enviar o pedido.")
+        else:
+            ok, msg = pedidos_acesso.criar(nome, email, telefone, empresa, cnpj_txt, cargo or "", mensagem)
+            if ok:
+                st.session_state["pc_pedidos_feitos"] = st.session_state.get("pc_pedidos_feitos", 0) + 1
+                st.session_state["pc_pedido_ok"] = msg
+                st.rerun()
+            st.error(msg)
+    if st.button("← Voltar para a entrada", key="pc_ped_voltar", width="stretch"):
+        st.session_state["pc_etapa"] = "email"
+        st.rerun()
 
 
 # -----------------------------------------------------------------------------
