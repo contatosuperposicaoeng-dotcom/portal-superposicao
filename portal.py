@@ -303,6 +303,56 @@ def tela_entrada() -> None:
             st.rerun()
 
 
+
+# -----------------------------------------------------------------------------
+# Navegação compacta (cabe na tela do celular sem rolar)
+# -----------------------------------------------------------------------------
+SECOES = [
+    ("servicos", "📋", "Meus serviços"),
+    ("documentos", "📄", "Documentos"),
+    ("vencimentos", "📅", "Vencimentos"),
+    ("pendencias", "🔧", "Pendências"),
+    ("solicitar", "✉️", "Solicitar serviço"),
+    ("enviar", "📤", "Enviar documentos"),
+    ("solicitacoes", "🗂️", "Minhas solicitações"),
+    ("assistente", "💬", "Assistente"),
+    ("ajuda", "❓", "Ajuda"),
+]
+
+_CSS_COMPACTO = """
+<style>
+.pc-num{display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem;margin:.1rem 0 .3rem}
+.pc-num div{border:1px solid rgba(128,128,128,.35);border-radius:.6rem;padding:.3rem .2rem;text-align:center}
+.pc-num b{display:block;font-size:1.2rem;line-height:1.25}
+.pc-num span{display:block;font-size:.68rem;line-height:1.15;opacity:.75}
+.pc-num .alerta b{color:#d63a3a}
+.st-key-pc_menu{gap:.35rem !important}
+.st-key-pc_menu button{justify-content:flex-start !important;min-height:2.5rem !important;
+  padding:.3rem .9rem !important;text-align:left !important}
+.st-key-pc_menu button p{font-size:1rem !important}
+</style>
+"""
+
+
+def numeros_compactos(itens) -> None:
+    """Quatro números pequenos lado a lado (no lugar dos st.metric grandes)."""
+    import html as _html
+    caixas = "".join(
+        f'<div class="{"alerta" if destaque else ""}"><b>{int(n)}</b><span>{_html.escape(r)}</span></div>'
+        for n, r, destaque in itens)
+    st.markdown(_CSS_COMPACTO + f'<div class="pc-num">{caixas}</div>', unsafe_allow_html=True)
+
+
+def menu_secoes(contagem: dict) -> None:
+    """Botões um abaixo do outro, todos visíveis sem rolar a página."""
+    with st.container(key="pc_menu"):
+        for chave, icone, rotulo in SECOES:
+            n = contagem.get(chave, 0)
+            texto = f"{icone}  {rotulo}" + (f"  ({n})" if n else "")
+            if st.button(texto, key=f"pc_sec_{chave}", width="stretch"):
+                st.session_state["pc_secao"] = chave
+                st.rerun()
+
 # =============================================================================
 # ÁREA DO CLIENTE
 # =============================================================================
@@ -364,33 +414,35 @@ def area_cliente() -> None:
     alertas = sum(1 for v in com_validade["validade_ate"]
                   if pdados.situacao_validade(v)[0] in ("vencido", "vence_em_breve"))
 
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Serviços em andamento", len(andamento))
-    m2.metric("Serviços concluídos", len(projetos) - len(andamento))
-    m3.metric("Documentos", len(docs))
-    m4.metric("Laudos a renovar", alertas)
+    numeros_compactos([
+        (len(andamento), "Em andamento", False),
+        (len(projetos) - len(andamento), "Concluídos", False),
+        (len(docs), "Documentos", False),
+        (alertas, "A renovar", alertas > 0),
+    ])
 
-    abas = st.tabs(["📋 Meus serviços", "📄 Documentos", "📅 Vencimentos",
-                    "🔧 Pendências" + (f" ({n_pend})" if n_pend else ""), "✉️ Solicitar serviço",
-                    "📤 Enviar documentos", "🗂️ Minhas solicitações", "💬 Assistente", "❓ Ajuda"])
-    with abas[0]:
-        aba_servicos(projetos, cliente)
-    with abas[1]:
-        aba_documentos(docs, cliente)
-    with abas[2]:
-        aba_vencimentos(com_validade, cliente)
-    with abas[3]:
-        aba_pendencias(pend, cliente)
-    with abas[4]:
-        aba_solicitar(cliente, projetos)
-    with abas[5]:
-        aba_enviar(cliente)
-    with abas[6]:
-        aba_solicitacoes(cliente)
-    with abas[7]:
-        aba_assistente(cliente, projetos, docs)
-    with abas[8]:
-        aba_ajuda(cliente)
+    contagem = {"documentos": len(docs), "vencimentos": alertas, "pendencias": n_pend}
+    secao = st.session_state.get("pc_secao")
+    if secao not in dict((k, r) for k, _, r in SECOES):
+        menu_secoes(contagem)
+    else:
+        icone, rotulo = next((i, r) for k, i, r in SECOES if k == secao)
+        v1, v2 = st.columns([1, 3], vertical_alignment="center")
+        if v1.button("← Menu", key="pc_voltar_menu", width="stretch"):
+            st.session_state["pc_secao"] = None
+            st.rerun()
+        v2.markdown(f"#### {icone} {rotulo}")
+        {
+            "servicos": lambda: aba_servicos(projetos, cliente),
+            "documentos": lambda: aba_documentos(docs, cliente),
+            "vencimentos": lambda: aba_vencimentos(com_validade, cliente),
+            "pendencias": lambda: aba_pendencias(pend, cliente),
+            "solicitar": lambda: aba_solicitar(cliente, projetos),
+            "enviar": lambda: aba_enviar(cliente),
+            "solicitacoes": lambda: aba_solicitacoes(cliente),
+            "assistente": lambda: aba_assistente(cliente, projetos, docs),
+            "ajuda": lambda: aba_ajuda(cliente),
+        }[secao]()
     rodape_avisos_celular()
     rodape_privacidade(cliente)
     ponte_avisos()
@@ -488,7 +540,7 @@ def aba_ajuda(cliente: str) -> None:
                           key="pc_ajuda_busca")
     itens = comunicados.buscar(busca) if busca.strip() else comunicados.faq()
     if not itens:
-        st.info("Não achei essa dúvida aqui. Pergunte no 💬 Assistente ou mande pela aba ✉️ Solicitar serviço.")
+        st.info("Não achei essa dúvida aqui. Pergunte no 💬 Assistente ou mande pelo botão ✉️ Solicitar serviço.")
     for pergunta, resposta in itens:
         with st.expander(pergunta, expanded=bool(busca.strip()) and len(itens) <= 2):
             st.write(resposta)
@@ -510,7 +562,7 @@ TOUR = [
     ("📋 Meus serviços", "Acompanhe a etapa de cada serviço, a próxima visita marcada e as fotos dos trabalhos."),
     ("📄 Documentos e 🔧 Pendências", "Laudos, ARTs e relatórios: veja na tela ou baixe tudo em ZIP. Em Pendências "
      "ficam os pontos que o laudo pediu para corrigir — informe o que já foi feito ou peça o orçamento."),
-    ("✉️ Pedidos e 🚨 Urgente", "Peça orçamento, visita ou renovação pela aba Solicitar serviço. Em emergência "
+    ("✉️ Pedidos e 🚨 Urgente", "Peça orçamento, visita ou renovação pelo botão Solicitar serviço. Em emergência "
      "(raio no prédio, cabo rompido), use o botão 🚨 Urgente no topo: a equipe é avisada na hora."),
     ("🔔 Avisos no celular", "Instale o portal no celular (botão Instalar, ou no iPhone: Compartilhar → Adicionar à "
      "Tela de Início) e ative os avisos: documento novo, visita marcada, resposta aos pedidos e alerta de temporal."),

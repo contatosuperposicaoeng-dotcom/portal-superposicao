@@ -66,33 +66,33 @@ def resposta_pronta(pergunta: str, c: dict) -> str | None:
             sit, dias = pdados.situacao_validade(p.validade_ate)
             extra = {"vencido": f" — **vencido há {abs(dias)} dias**", "vence_em_breve": f" — vence em {dias} dias"}.get(sit, "")
             linhas.append(f"- **{_titulo(p)}**: válido até {_br(p.validade_ate)}{extra}")
-        fim = ("\n\nPara renovar, use o botão **Solicitar renovação** na aba 📅 Vencimentos."
+        fim = ("\n\nPara renovar, use o botão **Solicitar renovação** no botão 📅 Vencimentos."
                if any(pdados.situacao_validade(v)[0] in ("vencido", "vence_em_breve") for v in com["validade_ate"]) else "")
         return "Validade dos seus laudos:\n" + "\n".join(linhas) + fim
 
     if any(k in q for k in ("visita", "quando voces vem", "quando vao vir", "agend", "dia da")):
         v = c["visitas"]
         if v is None or v.empty:
-            return "Não há visita agendada no momento. Se precisar, peça uma na aba ✉️ Solicitar serviço."
+            return "Não há visita agendada no momento. Se precisar, peça uma no botão ✉️ Solicitar serviço."
         return "Próximas visitas:\n" + "\n".join(
             f"- {r.tipo} em **{_br(r.data)}**" + (f" às {r.hora_ini}" if isinstance(r.hora_ini, str) and r.hora_ini else "")
             for r in v.head(5).itertuples())
 
     if any(k in q for k in ("orcamento", "preco", "quanto custa", "valor", "proposta", "cotacao")):
-        return ("Para orçamentos, use a aba ✉️ **Solicitar serviço** e descreva o que precisa (pode anexar fotos e plantas). "
+        return ("Para orçamentos, use o botão ✉️ **Solicitar serviço** e descreva o que precisa (pode anexar fotos e plantas). "
                 "A equipe responde por lá e por e-mail.")
 
     if re.search(r"\bart\b", q):
         arts = docs[docs["tipo"].fillna("").str.upper().str.contains("ART")] if not docs.empty else docs
         if arts.empty:
-            return "Ainda não há ART publicada no seu portal. Assim que for registrada, ela aparece na aba 📄 Documentos."
-        return "ARTs disponíveis (aba 📄 Documentos):\n" + "\n".join(f"- {d.nome} ({_br(d.enviado_em)})"
+            return "Ainda não há ART publicada no seu portal. Assim que for registrada, ela aparece no botão 📄 Documentos."
+        return "ARTs disponíveis (botão 📄 Documentos):\n" + "\n".join(f"- {d.nome} ({_br(d.enviado_em)})"
                                                                      for d in arts.head(10).itertuples())
 
     if any(k in q for k in ("laudo", "documento", "relatorio", "pdf", "baixar", "arquivo", "projeto executivo")):
         if docs.empty:
-            return "Ainda não há documentos publicados. Quando o laudo ou relatório for liberado, ele aparece na aba 📄 Documentos."
-        return (f"Você tem {len(docs)} documento(s) na aba 📄 Documentos. Os mais recentes:\n" +
+            return "Ainda não há documentos publicados. Quando o laudo ou relatório for liberado, ele aparece no botão 📄 Documentos."
+        return (f"Você tem {len(docs)} documento(s) no botão 📄 Documentos. Os mais recentes:\n" +
                 "\n".join(f"- {d.nome} — {d.tipo or 'Documento'} ({_br(d.enviado_em)})" for d in docs.head(6).itertuples()))
 
     if any(k in q for k in ("andamento", "status", "etapa", "pronto", "previs", "quando fica", "como esta", "situacao")):
@@ -154,7 +154,7 @@ def resposta_ia(pergunta: str, historico: list[dict], c: dict) -> str:
         "Responda em português do Brasil, de forma curta e cordial, usando SOMENTE os dados do cliente abaixo. "
         "Se a informação não estiver nos dados, diga que não encontrou e sugira enviar a pergunta para a equipe. "
         "Não invente datas, valores, prazos ou conclusões técnicas; não dê parecer técnico ou jurídico; não fale de "
-        "preços. Indique a aba do portal quando ajudar (📄 Documentos, 📅 Vencimentos, ✉️ Solicitar serviço, "
+        "preços. Indique o botão do portal quando ajudar (📄 Documentos, 📅 Vencimentos, ✉️ Solicitar serviço, "
         "🗂️ Minhas solicitações).\n\nDADOS DO CLIENTE:\n" + _texto_dados(c))
     msgs = [{"role": m["role"], "content": m["content"]} for m in historico[-8:]]
     msgs.append({"role": "user", "content": pergunta})

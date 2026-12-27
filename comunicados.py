@@ -3,7 +3,7 @@ comunicados.py — Mural de comunicados e Perguntas frequentes do Portal do Clie
 
 Comunicados: você escreve no sistema (🌐 Portal do cliente → 📢 Comunicados e ajuda), escolhe o período e para
 quem (todos ou clientes escolhidos). No portal o comunicado aparece no topo até o cliente tocar em "Entendi" e
-fica guardado na aba ❓ Ajuda. Opcional: aviso no celular e e-mail.
+fica guardado no botão ❓ Ajuda. Opcional: aviso no celular e e-mail.
 
 Perguntas frequentes: lista editável (pergunta + resposta). Começa com um modelo para você revisar.
 Também é usada pelo assistente do portal.
@@ -47,25 +47,25 @@ FAQ_PADRAO = [
     ("Por que o laudo tem validade?",
      "Porque o sistema se desgasta com o tempo (corrosão, conexões soltas, reformas, novas antenas e equipamentos "
      "no telhado). A norma pede inspeções periódicas; o intervalo depende do tipo e do uso da edificação e vem "
-     "indicado no seu laudo. Veja a data na aba 📅 Vencimentos — avisamos antes de vencer."),
+     "indicado no seu laudo. Veja a data no botão 📅 Vencimentos — avisamos antes de vencer."),
     ("Preciso de nova inspeção depois de um raio ou de uma reforma?",
      "Sim, é recomendado inspecionar depois que a edificação é atingida por um raio e depois de reformas, "
-     "ampliações ou instalação de equipamentos na cobertura. Peça pela aba ✉️ Solicitar serviço."),
+     "ampliações ou instalação de equipamentos na cobertura. Peça pelo botão ✉️ Solicitar serviço."),
     ("O que é a ART?",
      "A Anotação de Responsabilidade Técnica é o registro no CREA que identifica o engenheiro responsável pelo "
-     "serviço. Ela acompanha o laudo e fica disponível na aba 📄 Documentos."),
+     "serviço. Ela acompanha o laudo e fica disponível no botão 📄 Documentos."),
     ("O laudo apontou não conformidades. E agora?",
      "Elas são os pontos que precisam de correção, com a prioridade de cada um. Podemos enviar o orçamento da "
-     "adequação: peça pela aba ✉️ Solicitar serviço. Depois da correção, o sistema pode ser reinspecionado."),
+     "adequação: peça pelo botão ✉️ Solicitar serviço. Depois da correção, o sistema pode ser reinspecionado."),
     ("Quem pode fazer o laudo de SPDA?",
      "Um profissional legalmente habilitado (engenheiro registrado no CREA), com emissão de ART."),
     ("Como mando o laudo para a seguradora, bombeiros ou administradora?",
-     "Na aba 📄 Documentos, toque em Ver para conferir e em Baixar (ou Baixar todos em ZIP) para enviar o arquivo."),
+     "No botão 📄 Documentos, toque em Ver para conferir e em Baixar (ou Baixar todos em ZIP) para enviar o arquivo."),
     ("Como recebo os avisos no celular?",
      "Instale o portal no celular (botão Instalar ou, no iPhone, Compartilhar → Adicionar à Tela de Início), "
      "abra pelo ícone e toque em Ativar avisos."),
     ("Como peço um orçamento ou uma visita?",
-     "Pela aba ✉️ Solicitar serviço. Você acompanha a resposta em 🗂️ Minhas solicitações."),
+     "Pelo botão ✉️ Solicitar serviço. Você acompanha a resposta em 🗂️ Minhas solicitações."),
 ]
 
 
