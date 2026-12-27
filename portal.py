@@ -33,7 +33,18 @@ import tempo
 import urgente
 import portal_dados as pdados
 
-st.set_page_config(page_title="Portal do Cliente — Superposição Engenharia", page_icon="⚡", layout="wide")
+def _icone_aba():
+    """Ícone da aba do navegador: emblema dos 10 anos (cai para ⚡ se algo falhar)."""
+    try:
+        import base64 as _b64, io as _io
+        from PIL import Image as _Img
+        import marca as _marca
+        return _Img.open(_io.BytesIO(_b64.b64decode(_marca.EMBLEMA_10ANOS.split(",", 1)[1])))
+    except Exception:  # noqa: BLE001
+        return "⚡"
+
+
+st.set_page_config(page_title="Portal do Cliente — Superposição Engenharia", page_icon=_icone_aba(), layout="wide")
 
 st.markdown("""
 <style>
