@@ -47,10 +47,20 @@ st.markdown("""
     border-radius:50%; background:#C62A36; border:2px solid #fff; box-shadow:0 0 0 1px #C62A36}
   .sp-ev-data {display:inline-block; min-width:86px; color:#4A5468; font-size:.82rem}
   .sp-ev small {color:#4A5468; margin-left:86px}
-  .sp-topo {display:flex;align-items:center;gap:14px;margin:0 0 12px}
-  .sp-topo img {height:44px}
-  .sp-topo h1 {font-size:1.45rem;margin:0;padding:0;color:#14233F}
-  .sp-topo span {font-size:.85rem;color:#4A5468}
+  .sp-topo {display:flex;align-items:center;gap:14px;margin:0 0 12px;padding:12px 16px;border-radius:14px;
+    background:radial-gradient(circle at 12% 20%, rgba(198,42,54,.30), transparent 45%),
+               linear-gradient(135deg,#14233F 0%,#1C3157 100%);
+    box-shadow:0 2px 10px rgba(0,0,0,.18)}
+  .sp-topo img {height:52px;flex-shrink:0}
+  .sp-topo h1 {font-size:1.75rem !important;font-weight:800 !important;letter-spacing:.03em;line-height:1.15;
+    margin:0 !important;padding:0 !important;color:#FFFFFF !important}
+  .sp-topo span {font-size:.88rem;color:#D3DAE8;display:block;margin-top:2px}
+  @media (max-width: 640px) {
+    .sp-topo {padding:10px 12px;gap:10px}
+    .sp-topo img {height:44px}
+    .sp-topo h1 {font-size:1.4rem !important}
+    .sp-topo span {font-size:.78rem}
+  }
   button[kind^="primary"] {background:#C62A36 !important;border-color:#C62A36 !important;color:#fff !important}
   button[kind^="primary"]:hover {background:#A8222D !important;border-color:#A8222D !important}
   .sp-chip {display:inline-block;padding:2px 10px;border-radius:999px;font-size:.85rem;font-weight:600}
