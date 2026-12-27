@@ -52,14 +52,17 @@ st.markdown("""
                linear-gradient(135deg,#14233F 0%,#1C3157 100%);
     box-shadow:0 2px 10px rgba(0,0,0,.18)}
   .sp-topo img {height:52px;flex-shrink:0}
-  .sp-topo h1 {font-size:1.75rem !important;font-weight:800 !important;letter-spacing:.03em;line-height:1.15;
+  .sp-topo h1 {font-size:2.15rem !important;font-weight:800 !important;letter-spacing:.03em;line-height:1.15;
     margin:0 !important;padding:0 !important;color:#FFFFFF !important}
-  .sp-topo span {font-size:.88rem;color:#D3DAE8;display:block;margin-top:2px}
+  .sp-topo .sp-sub {display:inline-block;margin-top:6px;padding:2px 12px;border-radius:999px;
+    background:#C62A36;color:#FFFFFF;font-size:.92rem;font-weight:700;letter-spacing:.02em}
+  .sp-topo .sp-areas {display:block;margin-top:5px;font-size:.8rem;color:#C2CBDD}
   @media (max-width: 640px) {
     .sp-topo {padding:10px 12px;gap:10px}
     .sp-topo img {height:44px}
-    .sp-topo h1 {font-size:1.4rem !important}
-    .sp-topo span {font-size:.78rem}
+    .sp-topo h1 {font-size:1.7rem !important}
+    .sp-topo .sp-sub {font-size:.82rem}
+    .sp-topo .sp-areas {font-size:.72rem}
   }
   button[kind^="primary"] {background:#C62A36 !important;border-color:#C62A36 !important;color:#fff !important}
   button[kind^="primary"]:hover {background:#A8222D !important;border-color:#A8222D !important}
@@ -72,7 +75,8 @@ st.markdown("""
 def topo(subtitulo: str = "Portal do Cliente") -> None:
     st.markdown(f'''<div class="sp-topo"><img src="{marca.SIMBOLO_VERMELHO}" alt="">
       <div><h1>Superposição Engenharia</h1>
-      <span>{subtitulo} · SPDA · Aterramento · Energia · Laudos técnicos</span></div></div>''',
+      <span class="sp-sub">{subtitulo}</span>
+      <span class="sp-areas">SPDA · Aterramento · Energia · Laudos técnicos</span></div></div>''',
                 unsafe_allow_html=True)
 
 
