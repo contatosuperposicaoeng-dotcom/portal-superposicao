@@ -51,7 +51,7 @@ st.markdown("""
     background:radial-gradient(circle at 12% 20%, rgba(198,42,54,.30), transparent 45%),
                linear-gradient(135deg,#14233F 0%,#1C3157 100%);
     box-shadow:0 2px 10px rgba(0,0,0,.18)}
-  .sp-topo img {height:52px;flex-shrink:0}
+  .sp-topo img {height:72px;flex-shrink:0}
   .sp-topo h1 {font-size:2.15rem !important;font-weight:800 !important;letter-spacing:.03em;line-height:1.15;
     margin:0 !important;padding:0 !important;color:#FFFFFF !important}
   .sp-topo .sp-sub {display:inline-block;margin-top:6px;padding:2px 12px;border-radius:999px;
@@ -59,7 +59,7 @@ st.markdown("""
   .sp-topo .sp-areas {display:block;margin-top:5px;font-size:.8rem;color:#C2CBDD}
   @media (max-width: 640px) {
     .sp-topo {padding:10px 12px;gap:10px}
-    .sp-topo img {height:44px}
+    .sp-topo img {height:58px}
     .sp-topo h1 {font-size:1.7rem !important}
     .sp-topo .sp-sub {font-size:.82rem}
     .sp-topo .sp-areas {font-size:.72rem}
@@ -73,7 +73,7 @@ st.markdown("""
 
 
 def topo(subtitulo: str = "Portal do Cliente") -> None:
-    st.markdown(f'''<div class="sp-topo"><img src="{marca.SIMBOLO_VERMELHO}" alt="">
+    st.markdown(f'''<div class="sp-topo"><img src="{marca.EMBLEMA_10ANOS_CLARO}" alt="10 anos">
       <div><h1>Superposição Engenharia</h1>
       <span class="sp-sub">{subtitulo}</span>
       <span class="sp-areas">SPDA · Aterramento · Energia · Laudos técnicos</span></div></div>''',
@@ -111,7 +111,7 @@ ESTILO_ENTRADA = """
     background:#ffffff; border-radius:50% 0 0 50% / 50% 0 0 50%;}
   .sp-painel .sp-raios {position:absolute; inset:0; opacity:.09; pointer-events:none;}
   .sp-painel .sp-marca {max-width:26rem; text-align:center; margin-bottom:5vh; position:relative;}
-  .sp-painel .sp-logo {width:min(260px, 22vw); display:inline-block;}
+  .sp-painel .sp-logo {width:min(230px, 19vw); display:inline-block;}
   .sp-painel h2 {font-size:clamp(1.5rem, 2.4vw, 2.3rem); line-height:1.18; font-weight:700;
     margin:0 0 14px; color:#fff; position:relative; max-width:26rem;}
   .sp-painel h2 em {font-style:normal; color:#E8616B;}
@@ -139,7 +139,7 @@ ESTILO_ENTRADA = """
   .sp-ajuda {color:#4A5468; font-size:.86rem; margin-top:18px; line-height:1.5; text-align:center;}
   .sp-ajuda b {color:#14233F;}
   @media (max-height: 720px) and (min-width: 901px) {
-    .sp-painel .sp-logo {width:min(190px, 18vw);} .sp-painel .sp-marca {margin-bottom:3vh;}
+    .sp-painel .sp-logo {width:min(150px, 13vw);} .sp-painel .sp-marca {margin-bottom:3vh;}
     .sp-painel h2 {font-size:clamp(1.3rem, 2vw, 1.8rem);} .sp-painel p.sp-sub {margin-bottom:16px;}
     .sp-painel li {margin-bottom:8px;} .sp-painel li i {width:30px; height:30px;}
   }
@@ -147,7 +147,7 @@ ESTILO_ENTRADA = """
   @media (max-width: 900px) {
     .sp-painel {position:relative; width:auto; padding:34px 24px 40px; margin:-1rem -1rem 0;}
     .sp-painel::after, .sp-painel ul, .sp-painel .sp-rodape {display:none;}
-    .sp-painel .sp-logo {width:150px;} .sp-painel .sp-marca {margin-bottom:18px;}
+    .sp-painel .sp-logo {width:118px;} .sp-painel .sp-marca {margin-bottom:18px;}
     section.main > div, [data-testid="stMain"] {padding-left:0;}
     .sp-cabeca {margin-top:28px;} .sp-cabeca img {display:none;}
   }
@@ -165,7 +165,7 @@ RAIOS_SVG = """<svg class="sp-raios" viewBox="0 0 600 800" preserveAspectRatio="
 def painel_marca() -> None:
     st.markdown(f"""{ESTILO_ENTRADA}
 <div class="sp-painel">{RAIOS_SVG}
-  <div class="sp-marca"><img class="sp-logo" src="{marca.LOGO_BRANCO}" alt="Superposição Engenharia"></div>
+  <div class="sp-marca"><img class="sp-logo" src="{marca.SELO_10ANOS_CLARO}" alt="Superposição Engenharia — 10 anos"></div>
   <h2>Seus laudos, documentos e prazos <em>em um só lugar.</em></h2>
   <p class="sp-sub">Portal do Cliente da Superposição Engenharia: acompanhe os serviços de SPDA,
   aterramento e energia da sua empresa.</p>
