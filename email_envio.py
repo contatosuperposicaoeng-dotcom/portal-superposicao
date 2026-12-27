@@ -24,7 +24,9 @@ def configurado() -> bool:
     return bool(banco._segredo("SMTP_USUARIO") and banco._segredo("SMTP_SENHA"))
 
 
-def enviar(para: str, assunto: str, texto: str, html: str | None = None) -> None:
+def enviar(para: str, assunto: str, texto: str, html: str | None = None,
+           anexos: list[tuple[str, bytes, str]] | None = None) -> None:
+    """anexos: lista de (nome do arquivo, conteúdo, tipo mime)."""
     servidor = banco._segredo("SMTP_SERVIDOR") or "smtp.gmail.com"
     porta = int(banco._segredo("SMTP_PORTA") or 465)
     usuario = banco._segredo("SMTP_USUARIO")
@@ -39,6 +41,9 @@ def enviar(para: str, assunto: str, texto: str, html: str | None = None) -> None
     msg.set_content(texto)
     if html:
         msg.add_alternative(html, subtype="html")
+    for nome, conteudo, mime in anexos or []:
+        principal, _, sub = (mime or "application/octet-stream").partition("/")
+        msg.add_attachment(conteudo, maintype=principal, subtype=sub or "octet-stream", filename=nome)
 
     contexto = ssl.create_default_context()
     if porta == 465:
@@ -73,3 +78,8 @@ def avisar_solicitacao(cliente: str, email: str, tipo: str, local: str, descrica
     texto = (f"Nova solicitação no Portal do Cliente\n\nCliente: {cliente}\nE-mail: {email}\nTipo: {tipo}\n"
              f"Local: {local}\n\n{descricao}\n\nResponda pelo sistema interno, na tela Portal do cliente.")
     enviar(destino, f"[Portal] {tipo} — {cliente}", texto)
+
+
+def para_empresa() -> str | None:
+    """Endereço que recebe os avisos internos (AVISOS_PARA, ou o próprio e-mail de envio)."""
+    return banco._segredo("AVISOS_PARA") or banco._segredo("SMTP_USUARIO")

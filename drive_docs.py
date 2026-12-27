@@ -22,7 +22,7 @@ import json
 import re
 import time
 import unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from difflib import SequenceMatcher
 
 import pandas as pd
@@ -361,6 +361,8 @@ def _arquivos_das_pastas(portais: list[tuple[str, str]]) -> dict[str, list[tuple
 
 def sincronizar_pasta(pasta_id: str, cliente: str | None, encontrados: list[tuple[dict, str]]) -> int:
     agora = _agora()
+    recentes = []   # arquivos novos modificados há pouco → notificação no celular
+    limite = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
     with banco.conectar() as con:
         ids = []
         for f, tipo in encontrados:
@@ -381,10 +383,21 @@ def sincronizar_pasta(pasta_id: str, cliente: str | None, encontrados: list[tupl
                             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 1, ?, ?)",
                             (f["id"], pasta_id, cliente, tipo, _nome_bonito(f["name"]), nome_arq, mime,
                              int(f.get("size") or 0), f.get("modifiedTime"), agora, agora))
+                if (f.get("modifiedTime") or "") >= limite:
+                    recentes.append(_nome_bonito(f["name"]))
         # o que saiu da pasta deixa de aparecer
         marcas = ",".join("?" * len(ids)) or "''"
         con.execute(f"UPDATE drive_arquivos SET ativo = 0 WHERE pasta_id = ? AND drive_id NOT IN ({marcas})",
                     (pasta_id, *ids))
+    if recentes and cliente:
+        try:
+            import notificacoes
+            if len(recentes) == 1:
+                notificacoes.avisar(cliente, "📄 Documento novo no portal", recentes[0])
+            else:
+                notificacoes.avisar(cliente, f"📄 {len(recentes)} documentos novos no portal", ", ".join(recentes[:3]))
+        except Exception:  # noqa: BLE001
+            pass
     return len(encontrados)
 
 

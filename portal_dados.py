@@ -99,6 +99,17 @@ def agora() -> str:
 def preparar() -> None:
     with banco.conectar() as con:
         con.executescript(SCHEMA)
+        garantir_unidade(con)
+
+
+def garantir_unidade(con) -> None:
+    """Coluna `unidade` em projetos (planta, bloco, filial) — opcional."""
+    try:
+        cols = [c[1] for c in con.execute("PRAGMA table_info(projetos)").fetchall()]
+        if cols and "unidade" not in cols:
+            con.execute("ALTER TABLE projetos ADD COLUMN unidade TEXT")
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def ler(sql: str, params: tuple = ()) -> pd.DataFrame:
@@ -177,7 +188,7 @@ def conferir_codigo(email: str, codigo: str) -> bool:
 # =============================================================================
 def projetos_do_cliente(cliente: str) -> pd.DataFrame:
     return ler("""
-        SELECT p.id, p.descricao, p.tipo_servico, p.status, p.data_inicio,
+        SELECT p.id, p.descricao, p.tipo_servico, p.status, p.data_inicio, p.unidade,
                COALESCE(pp.etapa, CASE WHEN p.status = 'Concluído' THEN 'Concluído' ELSE 'Em execução' END) AS etapa,
                pp.previsao, pp.recado, pp.validade_ate
         FROM projetos p LEFT JOIN projeto_portal pp ON pp.projeto_id = p.id
@@ -194,7 +205,7 @@ def documentos_do_cliente(cliente: str) -> pd.DataFrame:
     Coluna `origem`: 'sistema' (id numérico) ou 'drive' (id do Drive)."""
     docs = ler("""
         SELECT d.id, d.projeto_id, d.nome, d.tipo, d.arquivo_nome, d.mime, d.tamanho, d.enviado_em,
-               p.descricao AS projeto, p.tipo_servico
+               p.descricao AS projeto, p.tipo_servico, p.unidade
         FROM documentos d JOIN projetos p ON p.id = d.projeto_id
         LEFT JOIN projeto_portal pp ON pp.projeto_id = p.id
         WHERE p.cliente = ? AND d.visivel = 1 AND COALESCE(pp.visivel, 1) = 1
@@ -213,7 +224,7 @@ def documentos_do_cliente(cliente: str) -> pd.DataFrame:
             "arquivo_nome": drv["arquivo_nome"], "mime": drv["mime"].map(drive_docs.mime_download),
             "tamanho": drv["tamanho"], "enviado_em": drv["modificado_em"].fillna("").str[:10],
             "projeto": drv["tipo"].map(lambda t: GRUPO_DRIVE.get(t, "Outros documentos")),
-            "tipo_servico": "", "origem": "drive"})
+            "tipo_servico": "", "unidade": None, "origem": "drive"})
         docs = pd.concat([drv, docs], ignore_index=True) if not docs.empty else drv
     return docs
 
@@ -243,6 +254,19 @@ def solicitacoes_do_cliente(cliente: str) -> pd.DataFrame:
                "FROM solicitacoes WHERE cliente = ? ORDER BY id DESC", (cliente,))
 
 
+RENOVACOES_DDL = """
+CREATE TABLE IF NOT EXISTS renovacoes (
+    projeto_id     INTEGER NOT NULL,
+    validade_ate   TEXT NOT NULL,
+    status         TEXT DEFAULT 'A contatar',
+    valor_estimado REAL,
+    observacao     TEXT,
+    atualizado_em  TEXT,
+    PRIMARY KEY (projeto_id, validade_ate)
+);
+"""
+
+
 def criar_solicitacao(cliente: str, email: str, tipo: str, local: str, descricao: str,
                       projeto_id: int | None = None) -> int:
     with banco.conectar() as con:
@@ -250,7 +274,21 @@ def criar_solicitacao(cliente: str, email: str, tipo: str, local: str, descricao
                           "criado_em, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, 'Nova', ?, ?)",
                           (cliente, normalizar_email(email), tipo, local.strip(), descricao.strip(),
                            projeto_id, agora(), agora()))
-        return int(cur.lastrowid)
+        novo = int(cur.lastrowid)
+    if projeto_id and tipo == "Renovação de laudo":
+        try:  # o pedido entra no funil de renovações do sistema
+            with banco.conectar() as con:
+                con.executescript(RENOVACOES_DDL)
+                r = con.execute("SELECT validade_ate FROM projeto_portal WHERE projeto_id = ?", (projeto_id,)).fetchone()
+                if r and r[0]:
+                    con.execute("INSERT OR IGNORE INTO renovacoes (projeto_id, validade_ate, status, atualizado_em) "
+                                "VALUES (?, ?, 'Pedido pelo cliente', ?)", (projeto_id, r[0], agora()))
+                    con.execute("UPDATE renovacoes SET status = 'Pedido pelo cliente', atualizado_em = ? "
+                                "WHERE projeto_id = ? AND validade_ate = ? AND status IN ('A contatar', 'Contatado')",
+                                (agora(), projeto_id, r[0]))
+        except Exception:  # noqa: BLE001
+            pass
+    return novo
 
 
 def situacao_validade(validade: str | None) -> tuple[str, int | None]:
@@ -280,6 +318,13 @@ def salvar_documento(projeto_id: int, nome: str, tipo: str, arquivo_nome: str, m
                            1 if visivel else 0, agora()))
         doc_id = int(cur.lastrowid)
         con.execute("INSERT INTO documentos_arquivos (documento_id, conteudo) VALUES (?, ?)", (doc_id, conteudo))
+    if visivel:
+        try:  # notificação no celular de quem instalou o portal
+            import notificacoes
+            notificacoes.avisar(notificacoes.cliente_do_projeto(projeto_id), "📄 Documento novo no portal",
+                                nome.strip() or arquivo_nome)
+        except Exception:  # noqa: BLE001
+            pass
     return doc_id
 
 
@@ -291,6 +336,14 @@ def apagar_documento(documento_id: int) -> None:
 
 def salvar_projeto_portal(projeto_id: int, visivel: bool, etapa: str, previsao: str | None,
                           recado: str, validade_ate: str | None) -> None:
+    antes = ler("SELECT etapa FROM projeto_portal WHERE projeto_id = ?", (projeto_id,))
+    etapa_antiga = antes["etapa"].iloc[0] if not antes.empty else None
+    try:  # mudança de etapa vira item da linha do tempo
+        import linha_tempo
+        if etapa_antiga is not None or etapa != "Em execução":
+            linha_tempo.registrar_etapa(projeto_id, etapa_antiga, etapa)
+    except Exception:  # noqa: BLE001
+        pass
     executar("INSERT OR REPLACE INTO projeto_portal (projeto_id, visivel, etapa, previsao, recado, validade_ate, "
              "atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?)",
              (projeto_id, 1 if visivel else 0, etapa, previsao, recado.strip(), validade_ate, agora()))

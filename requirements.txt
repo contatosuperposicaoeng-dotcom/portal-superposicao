@@ -1,5 +1,6 @@
-streamlit>=1.50
+streamlit>=1.69
 pandas>=2.0
 libsql>=0.1.11
 requests>=2.31
 google-auth>=2.30
+pypdfium2>=4.30
