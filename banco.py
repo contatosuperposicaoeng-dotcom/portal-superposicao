@@ -38,7 +38,15 @@ def _segredo(nome: str) -> str | None:
     try:
         import streamlit as st
         v = st.secrets.get(nome)
-        return str(v) if v else None
+        if v and not hasattr(v, "keys"):
+            return str(v)
+        # linha colada no fim do bloco, depois de um [cabeçalho]: fica dentro da seção — procura lá também
+        for _k, sec in st.secrets.items():
+            if hasattr(sec, "get"):
+                v2 = sec.get(nome)
+                if v2 and not hasattr(v2, "keys"):
+                    return str(v2)
+        return None
     except Exception:  # sem secrets.toml
         return None
 
