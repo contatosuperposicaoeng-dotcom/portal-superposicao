@@ -390,6 +390,7 @@ SECOES = [
     ("solicitacoes", "🗂️", "Minhas solicitações"),
     ("assistente", "💬", "Assistente"),
     ("ajuda", "❓", "Ajuda"),
+    ("avisos", "🔔", "Avisos no celular"),
 ]
 
 _CSS_COMPACTO = """
@@ -515,8 +516,8 @@ def area_cliente() -> None:
             "solicitacoes": lambda: aba_solicitacoes(cliente),
             "assistente": lambda: aba_assistente(cliente, projetos, docs),
             "ajuda": lambda: aba_ajuda(cliente),
+            "avisos": secao_avisos_celular,
         }[secao]()
-    rodape_avisos_celular()
     rodape_privacidade(cliente)
     ponte_avisos()
 
@@ -538,7 +539,7 @@ export default function(component) {
     }
   };
   window.addEventListener("message", ouvir);
-  try { window.top.postMessage({tipo: "sp-push", chave: data.chave}, "*"); } catch (e) {}
+  try { window.top.postMessage({tipo: "sp-push", chave: data.chave, forcar: data.forcar || 0}, "*"); } catch (e) {}
   return () => window.removeEventListener("message", ouvir);
 }
 """
@@ -549,12 +550,13 @@ def ponte_avisos() -> None:
     """Conversa com a página instalada: recebe a inscrição do aparelho e guarda no e-mail logado."""
     global _ponte
     chave = notificacoes.chave_publica()
-    if not chave or st.session_state.get("pc_push_salvo"):
+    forcar = st.session_state.get("pc_push_forcar", 0)
+    if not chave or (st.session_state.get("pc_push_salvo") and not forcar):
         return
     try:
         if _ponte is None:
             _ponte = st.components.v2.component("sp_ponte_avisos", js=_PONTE_JS)
-        r = _ponte(data={"chave": chave}, key="pc_ponte_avisos", on_inscricao_change=lambda: None)
+        r = _ponte(data={"chave": chave, "forcar": forcar}, key="pc_ponte_avisos", on_inscricao_change=lambda: None)
         dados = getattr(r, "inscricao", None)
         if dados:
             import json
@@ -569,25 +571,32 @@ def ponte_avisos() -> None:
         pass
 
 
-def rodape_avisos_celular() -> None:
+def secao_avisos_celular() -> None:
+    """Quadrinho 🔔 do menu: ativar/desativar os avisos no celular."""
     if not notificacoes.chave_publica():
+        st.info("Os avisos no celular ainda estão sendo configurados pela Superposição Engenharia.")
         return
     email = st.session_state.get("pc_email", "")
     n = notificacoes.aparelhos_do_email(email)
-    with st.expander("🔔 Avisos no celular" + (" — ativados" if n else "")):
-        if n:
-            st.write(f"Você recebe avisos em **{n} aparelho(s)**: documento novo, visita marcada, "
-                     "resposta aos seus pedidos e laudo perto de vencer.")
-            if st.button("Desativar avisos neste e-mail", key="pc_push_off"):
-                notificacoes.desativar_email(email)
-                st.session_state.pop("pc_push_salvo", None)
-                st.rerun()
-        else:
-            st.write("Receba um aviso no celular quando sair documento novo, a visita for marcada, "
-                     "seu pedido for respondido ou um laudo estiver perto de vencer.")
-            st.markdown("1. Instale o portal no celular (botão **Instalar**, ou no iPhone: Compartilhar → "
-                        "**Adicionar à Tela de Início**).\n2. Abra pelo ícone, entre e toque em **Ativar avisos** "
-                        "na faixa que aparece embaixo.")
+    if n:
+        st.success(f"Avisos ativados em **{n} aparelho(s)**.")
+    st.write("Receba um aviso no celular quando sair documento novo, a visita for marcada, seu pedido for "
+             "respondido ou um laudo estiver perto de vencer.")
+    if st.button("🔔 Ativar avisos neste celular", type="primary", width="stretch", key="pc_push_ativar"):
+        st.session_state["pc_push_forcar"] = st.session_state.get("pc_push_forcar", 0) + 1
+        st.session_state.pop("pc_push_salvo", None)
+        st.info("Agora toque em **Ativar avisos** na faixa azul que apareceu embaixo e depois em **Permitir**.")
+    with st.expander("Não apareceu a faixa?"):
+        st.markdown(
+            "- Abra o portal pelo **ícone do app instalado** (não pelo navegador). Para instalar: botão "
+            "**Instalar**, ou no iPhone: Safari → Compartilhar → **Adicionar à Tela de Início**.\n"
+            "- Se você bloqueou as notificações antes: Configurações do celular → **Apps → Portal do Cliente → "
+            "Notificações → Permitir**. Depois volte aqui e toque em Ativar de novo.\n"
+            "- iPhone: precisa do iOS 16.4 ou mais novo.")
+    if n and st.button("Desativar avisos neste e-mail", key="pc_push_off", width="stretch"):
+        notificacoes.desativar_email(email)
+        st.session_state.pop("pc_push_salvo", None)
+        st.rerun()
 
 
 # -----------------------------------------------------------------------------
