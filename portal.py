@@ -571,8 +571,26 @@ def ponte_avisos() -> None:
         pass
 
 
+def _opcao_boletim() -> None:
+    """Receber ou não o Boletim Técnico mensal por e-mail."""
+    try:
+        import boletim
+        email = st.session_state.get("pc_email", "")
+        if not email:
+            return
+        recebe = email not in boletim.optout()
+        novo = st.toggle("📰 Receber o Boletim Técnico mensal por e-mail", value=recebe, key="pc_boletim",
+                         help="Um e-mail por mês com orientações técnicas e a situação do seu prédio.")
+        if novo != recebe:
+            (boletim.voltar(email) if novo else boletim.sair(email, "portal"))
+            st.toast("Combinado! Você vai receber o boletim." if novo else "Pronto, você não recebe mais o boletim.")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def secao_avisos_celular() -> None:
     """Quadrinho 🔔 do menu: ativar/desativar os avisos no celular."""
+    _opcao_boletim()
     if not notificacoes.chave_publica():
         st.info("Os avisos no celular ainda estão sendo configurados pela Superposição Engenharia.")
         return
