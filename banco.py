@@ -31,6 +31,37 @@ _local = threading.local()
 # =============================================================================
 # CONFIGURAÇÃO
 # =============================================================================
+def _carregar_bloco_segredos() -> None:
+    """Robôs do GitHub: aceita UM Secret chamado SEGREDOS com o bloco inteiro dos Secrets do Streamlit
+    (linhas NOME = "valor"). Cada linha vira uma variável, sem apagar as que já vieram separadas."""
+    bloco = os.environ.get("SEGREDOS", "")
+    if not bloco.strip():
+        return
+    valores: dict = {}
+    try:
+        import tomllib
+        valores = {k: v for k, v in tomllib.loads(bloco).items() if isinstance(v, (str, int, float))}
+    except Exception:  # noqa: BLE001 — bloco com alguma linha fora do padrão: lê linha a linha
+        import re as _re
+        atual, partes = None, []
+        for linha in bloco.splitlines() + ["FIM__ = x"]:
+            m = _re.match(r"\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$", linha)
+            if m:
+                if atual:
+                    valores[atual] = "".join(partes)
+                atual, partes = m.group(1), [m.group(2).strip()]
+            elif atual and linha.strip():
+                partes.append(linha.strip())     # valor que quebrou de linha (token longo)
+        valores.pop("FIM__", None)
+    for k, v in valores.items():
+        v = str(v).strip().strip('"').strip("'").strip()
+        if v and not os.environ.get(k):
+            os.environ[k] = v
+
+
+_carregar_bloco_segredos()
+
+
 def _segredo(nome: str) -> str | None:
     v = os.environ.get(nome)
     if v:
@@ -71,15 +102,36 @@ def descricao() -> str:
 # Qualquer gravação apaga a memória; ela também vence sozinha depois de VALIDADE s.
 # -----------------------------------------------------------------------------
 VALIDADE = 180
+VALIDADE_CURTA = 20   # segundos, para as tabelas que o Portal do Cliente também grava
 _memoria: dict = {}
 _feitos: set = set()
 _trava = threading.Lock()
 
 
-def limpar_memoria() -> None:
-    """Esquece as leituras guardadas (botão "Atualizar dados" e após gravações)."""
+def limpar_memoria(tabela: str | None = None) -> None:
+    """Esquece as leituras guardadas (botão "Atualizar dados" e após gravações).
+    Com `tabela`, esquece só as leituras que usam essa tabela — o resto continua rápido."""
     with _trava:
-        _memoria.clear()
+        if not tabela:
+            _memoria.clear()
+            return
+        t = tabela.upper()
+        for k in [k for k in _memoria if t in k[0].upper()]:
+            _memoria.pop(k, None)
+
+
+_RE_TABELA_ESCRITA = __import__("re").compile(
+    r"^\s*(?:INSERT(?:\s+OR\s+\w+)?\s+INTO|REPLACE\s+INTO|UPDATE(?:\s+OR\s+\w+)?|DELETE\s+FROM)\s+[\"'`\[]?(\w+)",
+    __import__("re").IGNORECASE)
+
+
+def _sem_comentarios(sql: str) -> str:
+    return "\n".join(l.split("--")[0] for l in str(sql).splitlines())
+
+
+def _tabela_escrita(sql: str) -> str | None:
+    m = _RE_TABELA_ESCRITA.match(sql or "")
+    return m.group(1) if m else None
 
 
 def _chave_params(params) -> tuple:
@@ -146,15 +198,13 @@ def _rodar(raw, sql, params=None) -> _Resultado:
                                          "PROJETO_EVENTOS", "PUSH_", "LGPD_", "COMUNICADOS",
                                          "ALERTAS_TEMPO"))
 
-    if sqlu.startswith(("SELECT", "WITH")) and sem_memoria:
-        cur = raw.execute(*args)
-        return _Resultado(cur.description, [tuple(r) for r in cur.fetchall()])
-
     if sqlu.startswith(("SELECT", "WITH")):  # leitura: memória rápida
+        # tabelas que o portal também grava: memória curta (o que o cliente mandar aparece em segundos)
+        validade = VALIDADE_CURTA if sem_memoria else VALIDADE
         agora = time.monotonic()
         with _trava:
             guardado = _memoria.get(chave)
-        if guardado and agora - guardado[0] < VALIDADE:
+        if guardado and agora - guardado[0] < validade:
             return _Resultado(guardado[1], guardado[2])
         cur = raw.execute(*args)
         desc, linhas = cur.description, [tuple(r) for r in cur.fetchall()]
@@ -173,7 +223,7 @@ def _rodar(raw, sql, params=None) -> _Resultado:
     except Exception:
         linhas = []
     res = _Resultado(cur.description, linhas, getattr(cur, "lastrowid", None), getattr(cur, "rowcount", -1))
-    limpar_memoria()
+    limpar_memoria(_tabela_escrita(norm))   # só as leituras da tabela alterada (ou tudo, se não souber qual)
     if idempotente:
         _feitos.add(chave)
     elif sqlu.startswith(("DROP", "ALTER")):
@@ -251,7 +301,11 @@ class _Conexao:
         if chave in _feitos:
             return _Resultado()
         self._con.executescript(script)
-        limpar_memoria()
+        so_criar = all(c.strip().upper().startswith(("CREATE TABLE IF NOT EXISTS", "CREATE INDEX IF NOT EXISTS",
+                                                      "CREATE UNIQUE INDEX IF NOT EXISTS"))
+                       for c in _sem_comentarios(script).split(";") if c.strip())
+        if not so_criar:   # só criar tabelas que faltam não muda os dados: mantém as leituras guardadas
+            limpar_memoria()
         _feitos.add(chave)
         return _Resultado()
 
@@ -397,11 +451,18 @@ def importar_arquivo(dados: bytes) -> dict[str, int]:
     return resumo
 
 
+_conexao_ok_em = 0.0
+
+
 def testar_conexao() -> tuple[bool, str]:
     """Confere se o banco responde. Devolve (ok, mensagem de erro)."""
+    global _conexao_ok_em
+    if time.monotonic() - _conexao_ok_em < VALIDADE:   # já respondeu há pouco: não gasta uma ida ao banco
+        return True, ""
     try:
         con = conectar()
         (con._con if isinstance(con, _Conexao) else con).execute("SELECT 1").fetchone()
+        _conexao_ok_em = time.monotonic()
         return True, ""
     except Exception as e:  # noqa: BLE001
         _local.con = None
